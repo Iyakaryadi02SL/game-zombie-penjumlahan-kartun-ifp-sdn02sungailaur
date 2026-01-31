@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Zombie Kartun Penjumlahan IFP</title>
+
+<style>
+body{
+    margin:0;
+    font-family:"Comic Sans MS", Arial;
+    overflow:hidden;
+    background:#000;
+}
+
+/* BACKGROUND KARTUN (OFFLINE CSS) */
+#game{
+    width:100vw;
+    height:100vh;
+    background:
+      radial-gradient(circle at top, #6ab04c, #130f40),
+      linear-gradient(#badc58, #130f40);
+    position:relative;
+    color:white;
+}
+
+/* MENU */
+#menu{
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,0.8);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:10;
+}
+
+select, button{
+    font-size:22px;
+    padding:12px 20px;
+    margin:6px;
+    border-radius:18px;
+    border:none;
+}
+
+button{
+    background:#f0932b;
+    font-weight:bold;
+}
+
+/* HUD */
+#hud{
+    position:absolute;
+    top:10px;
+    left:10px;
+    background:rgba(0,0,0,0.6);
+    padding:12px;
+    border-radius:16px;
+    font-size:18px;
+}
+
+/* CONTROL */
+#controls{
+    position:absolute;
+    top:10px;
+    right:10px;
+}
+
+#controls button{
+    background:#f9ca24;
+    margin-bottom:6px;
+}
+
+/* SOAL */
+#question{
+    position:absolute;
+    bottom:180px;
+    width:100%;
+    text-align:center;
+    font-size:36px;
+    background:rgba(0,0,0,0.6);
+    padding:10px;
+}
+
+/* ZOMBIE KARTUN */
+.zombie{
+    position:absolute;
+    font-size:80px;
+    animation:bounce 0.8s infinite;
+}
+
+@keyframes bounce{
+    0%{transform:translateY(0);}
+    50%{transform:translateY(-10px);}
+    100%{transform:translateY(0);}
+}
+
+/* PANEL TEMBAK ANGKA */
+#shootPanel{
+    position:absolute;
+    bottom:10px;
+    width:100%;
+    display:flex;
+    justify-content:center;
+    gap:18px;
+}
+
+.shootBtn{
+    width:105px;
+    height:85px;
+    font-size:32px;
+    border-radius:22px;
+    background:#eb4d4b;
+    color:white;
+}
+
+/* CREDIT */
+#credit{
+    position:absolute;
+    bottom:5px;
+    right:10px;
+    font-size:12px;
+    opacity:0.9;
+}
+</style>
+</head>
+
+<body>
+<div id="game">
+
+<!-- MENU -->
+<div id="menu">
+    <h1>🧟‍♂️ ZOMBIE KARTUN – PENJUMLAHAN 🧟‍♂️</h1>
+
+    <label>Pilih Kelas</label>
+    <select id="kelas">
+        <option value="1">Kelas 1</option>
+        <option value="2">Kelas 2</option>
+        <option value="3">Kelas 3</option>
+        <option value="4">Kelas 4</option>
+        <option value="5">Kelas 5</option>
+        <option value="6">Kelas 6</option>
+    </select>
+
+    <label>Mode</label>
+    <select id="mode">
+        <option value="latihan">Latihan</option>
+        <option value="ujian">Ujian</option>
+    </select>
+
+    <button onclick="startGame()">▶ MULAI GAME</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+    ❤️ Nyawa: <span id="life">10</span><br>
+    ⭐ Skor: <span id="score">0</span>
+</div>
+
+<!-- CONTROL -->
+<div id="controls">
+    <button onclick="pauseGame()">⏸</button><br>
+    <button onclick="resumeGame()">▶</button><br>
+    <button onclick="restartGame()">🔄</button>
+</div>
+
+<div id="question"></div>
+<div id="shootPanel"></div>
+
+<div id="credit">
+    Dibuat oleh <b>Karyadi</b><br>
+    SDN 02 Sungai Laur
+</div>
+
+</div>
+
+<script>
+/* ========= AUDIO OFFLINE (JAVASCRIPT) ========= */
+let audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+let musicOsc;
+
+function playMusic(){
+    musicOsc = audioCtx.createOscillator();
+    let gain = audioCtx.createGain();
+    musicOsc.type="triangle";
+    musicOsc.frequency.value=110;
+    gain.gain.value=0.03;
+    musicOsc.connect(gain).connect(audioCtx.destination);
+    musicOsc.start();
+}
+
+function stopMusic(){
+    if(musicOsc) musicOsc.stop();
+}
+
+function shotSound(){
+    let o = audioCtx.createOscillator();
+    let g = audioCtx.createGain();
+    o.type="square";
+    o.frequency.value=500;
+    g.gain.value=0.15;
+    o.connect(g).connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime+0.1);
+}
+
+/* ========= GAME LOGIC ========= */
+let score=0, life=10, answer=0;
+let gameOn=false, zombie=null, timerZombie;
+let maxNumber=10;
+
+function startGame(){
+    document.getElementById("menu").style.display="none";
+    score=0; life=10; gameOn=true;
+    setLevel();
+    newQuestion();
+    updateHUD();
+    playMusic();
+    timerZombie=setInterval(spawnZombie,2000);
+}
+
+function setLevel(){
+    let k=document.getElementById("kelas").value;
+    if(k==1) maxNumber=10;
+    else if(k==2) maxNumber=20;
+    else maxNumber=k*20;
+}
+
+function newQuestion(){
+    let a=Math.floor(Math.random()*maxNumber)+1;
+    let b=Math.floor(Math.random()*maxNumber)+1;
+    answer=a+b;
+    document.getElementById("question").innerHTML=
+      `🎯 HITUNG<br>${a} + ${b} = ?`;
+    createButtons();
+}
+
+function createButtons(){
+    let panel=document.getElementById("shootPanel");
+    panel.innerHTML="";
+    let arr=[answer,answer+1,answer-1,answer+2];
+    arr.sort(()=>Math.random()-0.5);
+    arr.forEach(v=>{
+        let btn=document.createElement("button");
+        btn.className="shootBtn";
+        btn.innerText=v;
+        btn.onclick=()=>shoot(v);
+        panel.appendChild(btn);
+    });
+}
+
+function spawnZombie(){
+    if(!gameOn) return;
+    if(zombie) zombie.remove();
+    zombie=document.createElement("div");
+    zombie.className="zombie";
+    zombie.innerText="🧟";
+    zombie.style.left=Math.random()*(window.innerWidth-100)+"px";
+    zombie.style.top=Math.random()*(window.innerHeight-350)+"px";
+    document.getElementById("game").appendChild(zombie);
+
+    setTimeout(()=>{
+        if(zombie){
+            zombie.remove();
+            life--;
+            updateHUD();
+        }
+    },4000);
+}
+
+function shoot(val){
+    shotSound();
+    if(val===answer){
+        score+=10;
+        if(zombie) zombie.remove();
+        newQuestion();
+    }else{
+        life--;
+    }
+    updateHUD();
+}
+
+function updateHUD(){
+    document.getElementById("score").innerText=score;
+    document.getElementById("life").innerText=life;
+    if(life<=0) gameOver();
+}
+
+function pauseGame(){
+    gameOn=false;
+    clearInterval(timerZombie);
+    stopMusic();
+}
+
+function resumeGame(){
+    if(life>0){
+        gameOn=true;
+        playMusic();
+        timerZombie=setInterval(spawnZombie,2000);
+    }
+}
+
+function restartGame(){
+    location.reload();
+}
+
+function gameOver(){
+    gameOn=false;
+    clearInterval(timerZombie);
+    stopMusic();
+    document.getElementById("question").innerHTML=
+      `🎉 GAME SELESAI 🎉<br>Skor Akhir: ${score}`;
+}
+</script>
+
+</body>
+</html>
